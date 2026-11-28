@@ -1,0 +1,52 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-publish:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+          - os: macos-latest
+            platform: osx
+          - os: ubuntu-latest
+            platform: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
+      - run: git --version
+      - run: dotnet restore Pushilisk.sln --locked-mode
+      - run: dotnet build Pushilisk.sln -c Release --no-restore
+      - run: dotnet test Pushilisk.sln -c Release --no-build --logger trx --results-directory TestResults
+      - name: Publish x64 development build
+        run: dotnet publish src/Pushilisk.Desktop -c Release -r ${{ matrix.platform }}-x64 --self-contained false -o artifacts/${{ matrix.platform }}-x64
+      - name: Publish ARM64 development build
+        run: dotnet publish src/Pushilisk.Desktop -c Release -r ${{ matrix.platform }}-arm64 --self-contained false -o artifacts/${{ matrix.platform }}-arm64
+      - name: Include licenses and notices
+        shell: pwsh
+        run: |
+          Get-ChildItem artifacts -Directory | ForEach-Object {
+            Copy-Item LICENSE,THIRD-PARTY-NOTICES.md -Destination $_.FullName
+            Copy-Item docs/licenses -Destination $_.FullName -Recurse
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-${{ matrix.platform }}
+          path: TestResults/

@@ -1,0 +1,6 @@
+* text=auto
+*.cs text eol=lf
+*.axaml text eol=lf
+*.yml text eol=lf
+*.json text eol=lf
+docs/licenses/** -whitespace
